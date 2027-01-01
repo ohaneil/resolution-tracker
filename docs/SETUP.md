@@ -10,7 +10,25 @@ You need this Mac with Xcode, your iPhone on iOS 26 or later, and a free Apple A
 
 The Mac copy is signed only for this Mac. The 7-day limit below is about iPhone.
 
-## iPhone
+## iPhone: the web app
+
+This version never expires. It has to be on a web address first, which hasn't been done. Once it is:
+
+1. Open the address in Safari.
+2. Open the page menu beside the address, then **Share > View More > Add to Home Screen > Add**.
+3. Open Resolve from its new icon. Set it up there, not in the Safari tab: the two keep separate data.
+
+It works with no connection after the first open. When there's a new version, it offers an **Update** button.
+
+Your goals live only on the phone. Deleting the icon or clearing Safari's website data erases them, so use **Settings > Back up now** every week or two. It can't send reminders.
+
+To try it on this Mac, run this from the project folder and open http://localhost:4173:
+
+    python3 -m http.server 4173 --bind 127.0.0.1 --directory web
+
+After changing any file in `web/`, run `node web/stamp.mjs`. Phones only notice an update when that version changes.
+
+## iPhone: the native app, with the 7-day limit
 
 1. In Xcode, open **Settings > Accounts** and sign in with your Apple Account.
 2. Select the Resolve project, the Resolve target, then **Signing & Capabilities**. Choose your **Personal Team**.

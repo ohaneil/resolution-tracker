@@ -10,6 +10,8 @@ Updated January 1, 2027. Version 0.1.0.
 - Backup export, and import by combining or replacing
 - Separate sample data
 - iPhone and Mac layouts, light and dark, large text
+- Web app for iPhone: everything above except reminders. It opens offline and can undo the last import or erase
+- The Mac app is installed in Applications
 
 ## Checks
 
@@ -17,12 +19,15 @@ Updated January 1, 2027. Version 0.1.0.
 |---|---|---|
 | Logic, storage and backup tests (57) | Mac | Pass |
 | Web logic tests (13), and each app opening the other's backup | Mac | Pass |
+| Web app flows (25 checks, `web/test/browser.js`) | Desktop browser | Pass |
+| Web app by hand: Add to Home Screen, opening with the server off, updating, backing up to Files, opening and combining a backup | Simulated iPhone 17, iOS 27.3 | Worked |
 | Screen tests (8) | Simulated iPhone 17e, iOS 27.3 | Pass. The reminder test failed once in the full run because iOS remembered an earlier refusal; it was corrected and passed on its own rerun |
 | Main screens, adding a quest, exporting a backup | Mac app, by hand with sample data | Worked |
 
 Run them from this folder:
 
     (cd ResolveKit && swift test)
+    web/test/run.sh
     xcodebuild -project Resolve.xcodeproj -scheme Resolve -destination 'platform=iOS Simulator,name=iPhone 17e' test
 
 The reminder test only sees the permission question on a simulator that has not refused it before.
@@ -30,7 +35,7 @@ The reminder test only sees the permission question on a simulator that has not 
 ## Not tested
 
 - A real iPhone: installing, renewing after 7 days, and whether data survives a reinstall
-- Choosing a file in the import window. The import itself is covered by tests
+- Choosing a file in the Mac's import window. The same step works in the web app, and the import itself is covered by tests
 - A reminder actually arriving at its time
 - VoiceOver by ear. Labels were checked by Xcode's accessibility audit
 - Dragging quests between days
@@ -44,6 +49,6 @@ The reminder test only sees the permission question on a simulator that has not 
 
 ## Waiting on you
 
-- Nothing for the web app yet: its logic is done and its screens are being built
+- Where to host the web app. Nothing is online yet
 - Your iPhone model and iOS version
 - XP amounts and tier thresholds
