@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcresult
+*.store*
+Resolve 20*.json
+before-import-*.json
