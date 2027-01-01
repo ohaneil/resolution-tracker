@@ -12,9 +12,9 @@ The Mac copy is signed only for this Mac. The 7-day limit below is about iPhone.
 
 ## iPhone: the web app
 
-This version never expires. It has to be on a web address first, which hasn't been done. Once it is:
+This version never expires and is free.
 
-1. Open the address in Safari.
+1. On your iPhone, open https://ohaneil.github.io/resolution-tracker/ in Safari.
 2. Open the page menu beside the address, then **Share > View More > Add to Home Screen > Add**.
 3. Open Resolve from its new icon. Set it up there, not in the Safari tab: the two keep separate data.
 
@@ -26,7 +26,9 @@ To try it on this Mac, run this from the project folder and open http://localhos
 
     python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 
-After changing any file in `web/`, run `node web/stamp.mjs`. Phones only notice an update when that version changes.
+After changing any file in `web/`, run `node web/stamp.mjs`. Phones only notice an update when that version changes. Pushing to `main` then publishes it through GitHub Pages once its tests pass.
+
+The app's code and address are public. Your goals are not: they stay on your phone, and backup files are ignored by git.
 
 ## iPhone: the native app, with the 7-day limit
 

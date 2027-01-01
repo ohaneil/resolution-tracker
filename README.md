@@ -1,5 +1,7 @@
 # Resolve
 
+Open the iPhone web app: https://ohaneil.github.io/resolution-tracker/
+
 A private goal and accountability app for one person. Plan quests, finish them, earn XP, and move up the ranks. Days off never cost anything.
 
 - `App/`: iPhone and Mac app in SwiftUI

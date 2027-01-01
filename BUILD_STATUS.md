@@ -12,6 +12,7 @@ Updated January 1, 2027. Version 0.1.0.
 - iPhone and Mac layouts, light and dark, large text
 - Web app for iPhone: everything above except reminders. It opens offline and can undo the last import or erase
 - The Mac app is installed in Applications
+- The web app is live at https://ohaneil.github.io/resolution-tracker/ and has been opened with the network blocked
 
 ## Checks
 
@@ -49,6 +50,5 @@ The reminder test only sees the permission question on a simulator that has not 
 
 ## Waiting on you
 
-- Where to host the web app. Nothing is online yet
 - Your iPhone model and iOS version
 - XP amounts and tier thresholds
