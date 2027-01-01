@@ -1,0 +1,31 @@
+# Puts web/ on GitHub Pages after its tests pass.
+name: Publish web app
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node web/stamp.mjs --check
+      - run: node --test web/test/core.test.mjs
+      - run: rm -rf web/test web/stamp.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: web }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
