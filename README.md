@@ -71,3 +71,7 @@ Then open http://localhost:4173. For the Mac and native iPhone apps, open `Resol
 | `docs/` | [Install](docs/INSTALL.md), [how it's built](docs/ARCHITECTURE.md), [testing and known limits](docs/TESTING.md), [backup format](docs/BACKUP_FORMAT.md) |
 
 Found a problem? [Open an issue](https://github.com/ohaneil/resolution-tracker/issues). Please don't attach a backup file, because it contains your goals.
+
+## License
+
+[MIT](LICENSE). You can use, change and share it, as long as you keep the copyright notice.
