@@ -21,7 +21,7 @@ The web tests need Node 22 or later. On a Mac with Xcode, `web/test/run.sh` also
 | Web app run-through, 27 checks | Chromium | Pass |
 | Web app: install, open offline, update, back up, combine | Simulated iPhone 17, iOS 27.3 | Worked |
 | Web app | A real iPhone | Worked |
-| Native iPhone screen tests, 8 | Simulated iPhone 17e, iOS 27.3 | All 8 passed on the previous design. Rerun in progress on the current one |
+| Native iPhone screen tests, 8 | Simulated iPhone 17e, iOS 27.3 | Pass |
 | Main screens and exporting a backup | Mac app, by hand | Worked |
 
 ## Not tested yet

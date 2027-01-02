@@ -6,6 +6,8 @@ struct GoalsView: View {
     @Environment(AppModel.self) private var app
     @Environment(ResolveStore.self) private var store
     @State private var filter = ItemStatus.active
+    /// Grows with the text size, so large text gets one full-width column.
+    @ScaledMetric(relativeTo: .headline) private var posterWidth = 155.0
     #if os(macOS)
     private static let mac = true
     #else
@@ -20,7 +22,7 @@ struct GoalsView: View {
                 Picker("Show", selection: $filter) { Text("Active").tag(ItemStatus.active); Text("Completed").tag(ItemStatus.completed); Text("Archived").tag(ItemStatus.archived) }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420).fixedSize(horizontal: Self.mac, vertical: false)
                 if goals.isEmpty { Text(filter == .active ? "No active goals. Add one when you know what you want this year to be about." : filter == .completed ? "Goals you finish will be kept here." : "Archived goals keep their history here.").foregroundStyle(Palette.secondary) }
                 if let first = goals.first { link(first, wide: true) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.mac ? 200 : 160), spacing: 10)], spacing: 10) { ForEach(goals.dropFirst()) { link($0, wide: false) } }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.mac ? 200 : posterWidth), spacing: 10)], spacing: 10) { ForEach(goals.dropFirst()) { link($0, wide: false) } }
             }.padding(20).frame(maxWidth: 1_000, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Palette.paper).navigationTitle("").toolbarTitleDisplayMode(.inline)

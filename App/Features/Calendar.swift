@@ -115,6 +115,7 @@ private struct DayTimeline: View {
     @Environment(AppModel.self) private var app
     @Environment(ResolveStore.self) private var store
     @ScaledMetric(relativeTo: .footnote) private var timeWidth = 62.0
+    @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
         let items = (try? store.items(from: day, through: day)) ?? [], rest = (try? store.isRest(day)) ?? false
         VStack(alignment: .leading, spacing: 4) {
@@ -143,8 +144,10 @@ private struct DayTimeline: View {
         HStack(spacing: 8) { Text(clock(m)).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize(); Capsule().frame(height: 2) }.foregroundStyle(Palette.now).frame(minHeight: 22).accessibilityElement(children: .ignore).accessibilityLabel("Now, \(clock(m))")
     }
     private func rows(_ items: [QuestItem]) -> some View {
-        ForEach(items) { q in let big = q.difficulty != .routine
-            HStack(spacing: 4) {
+        // At the largest text sizes the time sits above the quest, so words have room.
+        let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return ForEach(items) { q in let big = q.difficulty != .routine
+            row {
                 Text(q.minute.map(clock) ?? "Any time").font(.footnote).monospacedDigit().foregroundStyle(Palette.secondary).frame(width: timeWidth, alignment: .leading)
                 HStack(spacing: 6) {
                     Button { app.selectedQuest = q.id } label: {
