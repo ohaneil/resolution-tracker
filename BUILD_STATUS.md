@@ -23,7 +23,8 @@ Updated January 1, 2027. Version 0.1.0.
 | Web logic tests (15), and each app opening the other's backup | Mac | Pass |
 | Web app flows (27 checks, `web/test/browser.js`) | Desktop browser | Pass |
 | Web app by hand: Add to Home Screen, opening with the server off, updating, backing up to Files, opening and combining a backup | Simulated iPhone 17, iOS 27.3 | Worked |
-| Screen tests (8) | Simulated iPhone 17e, iOS 27.3 | Pass. The reminder test failed once in the full run because iOS remembered an earlier refusal; it was corrected and passed on its own rerun |
+| Native iPhone screen tests (8) | Simulated iPhone 17e, iOS 27.3 | Passed on the earlier design. Not finished on the poster design |
+| Web app on a real iPhone | The owner's phone | Works, as the owner reported |
 | Main screens, adding a quest, exporting a backup | Mac app, by hand with sample data | Worked |
 
 Run them from this folder:
@@ -33,10 +34,9 @@ Run them from this folder:
     xcodebuild -project Resolve.xcodeproj -scheme Resolve -destination 'platform=iOS Simulator,name=iPhone 17e' test
 
 The reminder test only sees the permission question on a simulator that has not refused it before.
-
 ## Not tested
 
-- A real iPhone: installing, renewing after 7 days, and whether data survives a reinstall
+- The native iPhone app on a real iPhone: installing, renewing after 7 days, and whether data survives a reinstall
 - Choosing a file in the Mac's import window. The same step works in the web app, and the import itself is covered by tests
 - A reminder actually arriving at its time
 - VoiceOver by ear. Labels were checked by Xcode's accessibility audit
@@ -51,5 +51,4 @@ The reminder test only sees the permission question on a simulator that has not 
 
 ## Waiting on you
 
-- Your iPhone model and iOS version
 - XP amounts and tier thresholds

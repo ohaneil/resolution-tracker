@@ -4,7 +4,7 @@ import SwiftUI
 
 // Posters: each part of life is a color with its own drawn artwork. Gold is rank progress, red is now.
 
-enum Palette {
+nonisolated enum Palette {
     static let rank = adaptive(0xB98A1D, 0xDFB345)
     static let now = adaptive(0xD11F3A, 0xFF6478)
     static let fill = adaptive(0xF3F3F4, 0x1A1A1C)
@@ -25,11 +25,14 @@ enum Palette {
         }
     }
     static func hex(_ v: Int) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
+    /// The system asks for the right shade on whatever thread is drawing, so nothing here may belong to the main actor.
     static func adaptive(_ light: Int, _ dark: Int) -> Color {
         #if os(macOS)
-        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(hex(dark)) : NSColor(hex(light)) })
+        func shade(_ v: Int) -> NSColor { NSColor(srgbRed: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, alpha: 1) }
+        return Color(nsColor: NSColor(name: nil) { shade($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) })
         #else
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex(dark)) : UIColor(hex(light)) })
+        func shade(_ v: Int) -> UIColor { UIColor(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, alpha: 1) }
+        return Color(uiColor: UIColor { shade($0.userInterfaceStyle == .dark ? dark : light) })
         #endif
     }
 }

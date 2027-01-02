@@ -4,7 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
 
-struct BackupFile: FileDocument {
+/// Files are written off the main thread.
+nonisolated struct BackupFile: FileDocument {
     static let readableContentTypes = [UTType.json]
     var data: Data
     init(data: Data) { self.data = data }
