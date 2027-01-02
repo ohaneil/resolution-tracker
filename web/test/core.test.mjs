@@ -65,6 +65,6 @@ test('bad files are refused and change nothing', async () => {
 const mac = process.env.MAC_BACKUP;
 test('opens a real Mac backup, and the sample data matches it', { skip: !mac || !existsSync(mac) }, async () => {
   const text = readFileSync(mac, 'utf8'), b = C.decode(text), s = make('2027-01-01'); await s.restore(text, 'replace'); eq(xp(s), C.balance(b.ledger));
-  const d = C.demo('2027-01-01'), pick = l => l.map(r => JSON.stringify(Object.entries(r).sort())).sort(); for (const l of ['categories', 'goals', 'milestones', 'quests', 'ledger', 'ranks']) assert.deepEqual(pick(d[l]), pick(b[l]), l);
+  const d = C.demo('2027-01-01'), pick = l => l.map(r => JSON.stringify(Object.entries(r).sort())).sort(); for (const l of ['categories', 'goals', 'milestones', 'quests', 'occurrences', 'ledger', 'ranks', 'metricPoints']) assert.deepEqual(pick(d[l]), pick(b[l]), l);
   const s2 = new C.Store(d); s2._today = () => '2027-01-01'; await s2.complete(s2.between('2027-01-01', '2027-01-01').find(x => x.title.startsWith('Draft')).id); if (process.env.WEB_OUT) writeFileSync(process.env.WEB_OUT, s2.backup());
 });

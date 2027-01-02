@@ -1,7 +1,7 @@
 import Foundation
 import ResolveDomain
 
-/// Made-up sample data, kept in its own file and never mixed with the owner's.
+/// Made-up sample data, kept in its own file and never mixed with real goals.
 public enum DemoData {
     public static func make(today: Day, zone: TimeZone) -> Backup {
         let start = today.startOfWeek.adding(days: -63), t0 = start.date(in: zone)
@@ -16,7 +16,7 @@ public enum DemoData {
                 isMajor: true, status: .active, completedAt: nil, createdAt: t0 + Double(b.goals.count), updatedAt: t0))
             for (i, s) in stones.enumerated() {
                 let day = start.adding(days: 14 + i * 14), at = day.date(minutes: 17 * 60, in: zone), sid = id()
-                b.milestones.append(.init(id: sid, goalID: g, title: s.0, criteria: "", target: s.1 ? day : today.adding(days: 9 + i * 20), earnsXP: true, order: i, completedAt: s.1 ? at : nil, createdAt: t0, updatedAt: t0))
+                b.milestones.append(.init(id: sid, goalID: g, title: s.0, criteria: "", target: s.1 ? day : today.adding(days: 9 + (i - stones.filter(\.1).count) * 20), earnsXP: true, order: i, completedAt: s.1 ? at : nil, createdAt: t0, updatedAt: t0))
                 if s.1 { b.ledger.append(line(Subject.milestone(sid), .milestone, s.0, day, at)) }
             }
             return g

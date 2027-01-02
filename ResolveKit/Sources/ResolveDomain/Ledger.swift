@@ -11,7 +11,7 @@ public struct RewardTable: Sendable {
     let amounts: [AwardKind: Int]
     public func xp(for kind: AwardKind) -> Int { amounts[kind]! }
 
-    /// Provisional until the owner approves them.
+    /// Starting values. Past XP keeps the amount it was awarded if these change.
     public static let v1 = RewardTable(version: 1, amounts: [
         .routine: 20, .standard: 30, .major: 50, .dailyPriorities: 50, .weeklyTarget: 150,
         .weeklyReflection: 50, .milestone: 500, .goal: 2_000,

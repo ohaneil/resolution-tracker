@@ -60,7 +60,7 @@ struct SettingsView: View {
                 LabeledContent("Saved on", value: "This device only")
                 Button("Export a backup") { app.attempt { file = BackupFile(data: try $0.backup().encoded()); exporting = true } }
                 Button("Import a backup") { importing = true }
-            } header: { Text("Your data") } footer: { Text("Your iPhone and Mac don't sync on their own yet. To bring them together, export on one, send the file to the other, and choose Combine. Nothing is counted twice.") }
+            } header: { Text("Your data") } footer: { Text("Devices don't sync on their own. To bring two together, export on one, open the file on the other, and choose Combine. Nothing is counted twice.") }
             SwiftUI.Section("Sample data") {
                 Toggle("Show sample data", isOn: .init { app.isDemo } set: { app.setDemo($0) })
                 if app.isDemo { Button("Reset sample data") { app.resetDemo() } }

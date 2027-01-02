@@ -78,7 +78,11 @@ import SwiftData
         let clock = Clock(), a = try makeStore(clock); try a.updateProfile { $0.restWeekdays = [1, 7] }; clock.now += 600_000
         let b = try makeStore(clock); try b.finishOnboarding(); try sync(a, b); #expect(try a.profile.restWeekdays == [1, 7]); #expect(try a.profile.onboarded)
     }
-    /// Reads a file written by the web app. Set RESOLVE_WEB_BACKUP to its path; web/test/run.sh does this.
+    /// Writes the sample data for the web tests to open. web/test/run.sh sets the path.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RESOLVE_MAC_BACKUP"] != nil)) func writesABackupForTheWeb() throws {
+        try DemoData.make(today: day(20270101), zone: .current).encoded().write(to: URL(filePath: ProcessInfo.processInfo.environment["RESOLVE_MAC_BACKUP"]!))
+    }
+    /// Reads a file written by the web app. web/test/run.sh sets the path.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["RESOLVE_WEB_BACKUP"] != nil)) func opensAWebBackup() throws {
         let data = try Data(contentsOf: URL(filePath: ProcessInfo.processInfo.environment["RESOLVE_WEB_BACKUP"]!)), file = try Backup.decode(data), s = try makeStore()
         try s.restore(data, mode: .replace); #expect(s.standing.xp == Ledger.balance(file.ledger)); #expect(s.standing.xp > 0); try s.restore(data, mode: .merge); #expect(s.standing.xp == Ledger.balance(file.ledger))

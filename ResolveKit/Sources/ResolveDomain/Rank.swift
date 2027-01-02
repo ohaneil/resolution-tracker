@@ -45,7 +45,7 @@ public struct RankLadder: Sendable {
         thresholds = t + [tierStarts.last!]
     }
 
-    /// Provisional until the owner approves them.
+    /// Starting values. Past XP keeps the amount it was awarded if these change.
     public static let standard = RankLadder(tierStarts: [0, 1_500, 4_500, 9_000, 16_000, 26_000, 40_000, 60_000])
 
     public func standing(xp raw: Int) -> Standing {
