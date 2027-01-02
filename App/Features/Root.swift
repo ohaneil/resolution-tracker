@@ -98,8 +98,8 @@ struct OnboardingView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                         ForEach(options, id: \.0) { o in let on = chosen.contains(o.0)
                             Button { if on { chosen.remove(o.0) } else { chosen.insert(o.0) } } label: {
-                                HStack { Text(o.0); Spacer(); if on { Image(systemName: "checkmark") } }.fontWeight(.medium).padding(.horizontal, 14).frame(minHeight: 44)
-                                    .foregroundStyle(on ? .white : .primary).background(on ? Palette.block(o.1) : Palette.fill, in: .rect(cornerRadius: 12))
+                                HStack { Text(o.0); Spacer(); if on { Image(systemName: "checkmark") } }.fontWeight(.semibold).padding(.horizontal, 16).frame(minHeight: 60)
+                                    .frame(maxHeight: .infinity).modifier(Choice(color: o.1, on: on))
                             }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
@@ -129,6 +129,10 @@ struct OnboardingView: View {
     }
 }
 
+private struct Choice: ViewModifier {
+    let color: String, on: Bool
+    func body(content: Content) -> some View { if on { content.poster(color, radius: 18, art: CGSize(width: 180, height: 90)) } else { content.background(Palette.mark(color).opacity(0.15), in: .rect(cornerRadius: 18)) } }
+}
 private struct FieldBox: ViewModifier {
     func body(content: Content) -> some View { content.textFieldStyle(.plain).padding(.horizontal, 14).frame(minHeight: 48).background(Palette.fill, in: .rect(cornerRadius: 12)) }
 }

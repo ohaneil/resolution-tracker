@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import ResolveData
 import ResolveDomain
+import SwiftData
 
 @MainActor @Suite struct BackupTests {
     func normalized(_ b: Backup) -> Backup { var b = Backup.merge(b, b); b.exportedAt = .distantPast; return b }
@@ -46,6 +47,25 @@ import ResolveDomain
         let clock = Clock(), a = try makeStore(clock); var g = GoalDraft(start: day(20270101)); g.title = "G"
         let m = try a.saveMilestone(goalID: try a.saveGoal(g), title: "M", criteria: "", target: nil, earnsXP: true)
         let b = try makeStore(clock); try b.restore(try a.backup().encoded(), mode: .replace); clock.now += 60; try a.deleteMilestone(m); try sync(a, b); #expect(try b.all(Milestone.self).isEmpty)
+    }
+    @Test func goalHistoryIsKeptAndOlderFilesStillOpen() throws {
+        let clock = Clock(), a = try makeStore(clock); var g = GoalDraft(start: day(20270301)); g.title = "N"; g.metricStart = 0; g.metricCurrent = 2; g.metricTarget = 10
+        let id = try a.saveGoal(g); try a.setMetric(id, 3); try a.setMetric(id, 4); clock.now += 3 * 86_400; try a.setMetric(id, 6); clock.now += 3 * 86_400
+        func rows(_ s: ResolveStore) throws -> [Double] { try s.metricHistory(try #require(try s.goals().first)).map(\.value) }
+        #expect(try rows(a) == [0, 4, 6, 6]); let b = try makeStore(clock); try sync(a, b); #expect(try rows(b) == [0, 4, 6, 6])
+        var old = try #require(try JSONSerialization.jsonObject(with: a.backup().encoded()) as? [String: Any]); old["version"] = 1; old["metricPoints"] = nil
+        try b.restore(JSONSerialization.data(withJSONObject: old), mode: .replace); #expect(try rows(b) == [0, 6])
+    }
+    /// Opens a file saved by the first version of the app and checks nothing is lost.
+    @Test func versionOneStoreUpgradesInPlace() throws {
+        let url = URL.temporaryDirectory.appending(path: "upgrade-\(UUID()).store"), schema = Schema(versionedSchema: SchemaV1.self)
+        try { let c = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))); c.insert(Goal(title: "Kept", startDay: day(20270101), now: .now)); try c.save() }()
+        let s = try makeStore(url: url); #expect(try s.goals().map(\.title) == ["Kept"]); var g = GoalDraft(start: day(20270101)); g.title = "New"; g.metricTarget = 3; try s.saveGoal(g); #expect(try s.all(MetricPoint.self).count == 1)
+    }
+    @Test func chartNumbersAddUp() throws {
+        let s = try makeStore(); try s.loadDemo(); let xp = s.standing.xp
+        #expect(try s.xpSources().reduce(0) { $0 + $1.xp } == xp); #expect(try s.weeklyXP(40).reduce(0, +) == xp); #expect(try s.routineWeek().rows.count == 5); #expect(try s.forecast()?.tier == .platinum)
+        let bot = try #require(try s.goals().first { $0.title.hasPrefix("District") }); #expect(try s.goalWork(bot.id, weeks: 8).reduce(0, +) > 8); #expect(try !s.upcoming(bot.id).isEmpty)
     }
     @Test func aDayCreatedLaterNeverOverridesAnEdit() throws {
         let clock = Clock(), a = try makeStore(clock), q = try a.add("R", every: .daily), b = try makeStore(clock); try b.restore(try a.backup().encoded(), mode: .replace)

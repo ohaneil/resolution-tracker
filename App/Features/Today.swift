@@ -9,33 +9,44 @@ struct TodayView: View {
         let _ = store.revision
         let t = store.today, items = (try? store.items(from: t, through: t)) ?? [], late = (try? store.carriedOver()) ?? [], rest = (try? store.isRest(t)) ?? false
         let pri = items.filter(\.isPriority), daily = items.filter { !$0.isPriority && $0.recurrence != nil }, other = items.filter { !$0.isPriority && $0.recurrence == nil }
-        List {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(t.weekdayName).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text("\(t.monthDay). \(summary(items, pri, rest))").foregroundStyle(Palette.secondary).accessibilityIdentifier("today-summary")
-            }.padding(.bottom, 10).plainRow()
-            if items.isEmpty && late.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(rest ? "Nothing planned. Enjoy it." : "Pick one thing that would make today count.").font(.title3)
-                    Button("Add a quest") { app.newQuest() }.buttonStyle(.bordered).controlSize(.large)
-                }.padding(.vertical, 20).plainRow()
-            }
-            ForEach(pri) { QuestRow(quest: $0, big: true).plainRow() }
-            group("Every day", daily); group("Also today", other); group("From earlier days", late, dated: true)
-            Button { app.attempt { try $0.setRest(t, !rest) } } label: { Label(rest ? "Plan today as a normal day" : "Make today a rest day", systemImage: rest ? "sun.max" : "moon") }
-                .buttonStyle(.plain).font(.subheadline).foregroundStyle(Palette.secondary).frame(minHeight: 44).padding(.top, 8).plainRow()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(alignment: .bottom, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(t.monthDay).foregroundStyle(Palette.secondary)
+                        Text(t.weekdayName).font(.system(.largeTitle, weight: .heavy)).tracking(-1).scaleEffect(1.15, anchor: .bottomLeading).accessibilityAddTraits(.isHeader)
+                        Text(summary(items, pri, rest)).foregroundStyle(Palette.secondary).accessibilityIdentifier("today-summary")
+                    }
+                    Spacer(minLength: 0)
+                    #if os(iOS)
+                    RankBadge()
+                    #endif
+                }
+                if items.isEmpty && late.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) { Text(rest ? "Nothing planned. Enjoy it." : "Pick one thing that would make today count.").font(.title3.weight(.semibold)); Button("Add a quest") { app.newQuest() }.buttonStyle(.borderedProminent).tint(.primary).foregroundStyle(Palette.paper).controlSize(.large) }.panel()
+                }
+                // Side by side when there's room, one column when there isn't.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 30) { if !pri.isEmpty { PriorityStack(quests: pri).frame(minWidth: 380, maxWidth: 560) }; VStack(alignment: .leading, spacing: 24) { lists(daily, other, late) }.frame(minWidth: 300, maxWidth: 420, alignment: .leading) }
+                    VStack(alignment: .leading, spacing: 24) { if !pri.isEmpty { PriorityStack(quests: pri) }; lists(daily, other, late) }
+                }
+                Button { app.attempt { try $0.setRest(t, !rest) } } label: { Label(rest ? "Plan today as a normal day" : "Make today a rest day", systemImage: rest ? "sun.max" : "moon").frame(minHeight: 44).contentShape(.rect) }
+                    .buttonStyle(.plain).font(.subheadline).foregroundStyle(Palette.secondary)
+            }.padding(20).frame(maxWidth: 1_010, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Palette.paper)
-        #if os(iOS)
-        .safeAreaInset(edge: .bottom) { RankLine().padding(.horizontal, 20).padding(.vertical, 10).background(Palette.paper) }
-        #endif
-        .navigationTitle("").toolbarTitleDisplayMode(.inline)
+        .background(Palette.paper).navigationTitle("").toolbarTitleDisplayMode(.inline)
+    }
+    @ViewBuilder private func lists(_ daily: [QuestItem], _ other: [QuestItem], _ late: [QuestItem]) -> some View {
+        if !daily.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Every day").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 12) { ForEach(daily) { RoutineTile(quest: $0) } }
+            }
+        }
+        group("Also today", other); group("From earlier days", late, dated: true)
     }
     @ViewBuilder private func group(_ title: String, _ items: [QuestItem], dated: Bool = false) -> some View {
-        if !items.isEmpty {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary).padding(.top, 16).accessibilityAddTraits(.isHeader).plainRow()
-            ForEach(items) { QuestRow(quest: $0, dated: dated).plainRow() }
-        }
+        if !items.isEmpty { VStack(alignment: .leading, spacing: 2) { Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader); ForEach(items) { QuestRow(quest: $0, dated: dated) } } }
     }
     private func summary(_ all: [QuestItem], _ pri: [QuestItem], _ rest: Bool) -> String {
         let active = all.filter { $0.status != .skipped }, plan = pri.filter { $0.status != .skipped }, left = plan.filter { !$0.isDone }.count
@@ -44,6 +55,63 @@ struct TodayView: View {
         if all.isEmpty { return "Nothing planned yet." }
         if plan.isEmpty { return "\(active.filter(\.isDone).count) of \(active.count) done." }
         return left == 0 ? "Priorities done, 50 XP bonus added." : "\(left) \(left == 1 ? "priority" : "priorities") left for the 50 XP bonus."
+    }
+}
+
+/// Today's priorities as overlapping posters. The next one sits in front, whole.
+struct PriorityStack: View {
+    let quests: [QuestItem]
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        let open = quests.filter { $0.status == .pending }, back = quests.filter { $0.status != .pending } + open.dropFirst().reversed()
+        TimelineView(.everyMinute) { t in
+            VStack(spacing: -26) {
+                ForEach(back) { q in
+                    HStack(spacing: 8) {
+                        Button { app.selectedQuest = q.id } label: { VStack(alignment: .leading, spacing: 2) { Text(q.title).font(.headline.weight(.bold)).strikethrough(q.isDone).multilineTextAlignment(.leading); if !q.isDone { Text(q.status == .skipped ? "Skipped" : "\(when(q, t.date)), \(q.xp) XP").font(.subheadline) } }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain)
+                        CheckButton(quest: q, poster: q.color)
+                    }
+                    .padding(EdgeInsets(top: 9, leading: 18, bottom: open.isEmpty && q.id == back.last?.id ? 9 : 35, trailing: 10)).poster(q.color).shadow(color: .black.opacity(0.18), radius: 8, y: -3).questActions(q)
+                }
+                if let q = open.first {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Button { app.selectedQuest = q.id } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack { Text(when(q, t.date)).font(.subheadline.weight(.semibold)); Spacer(); Text("\(q.xp) XP").font(.figure(.headline)) }
+                                Text(q.title).font(.system(.title, weight: .heavy)).tracking(-0.6).multilineTextAlignment(.leading).padding(.top, 12)
+                                if !q.notes.isEmpty { Text(q.notes).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 8).padding(.trailing, 60) }
+                                Spacer(minLength: 0)
+                            }.frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading).contentShape(.rect)
+                        }.buttonStyle(.plain)
+                        Button { app.toggle(q) } label: { Text("Mark done").font(.headline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(Palette.block(q.color).mix(with: .black, by: 0.2)).background(.white, in: .rect(cornerRadius: 15)) }
+                            .buttonStyle(PressStyle()).accessibilityLabel("Complete \(q.title)").accessibilityIdentifier("check-\(q.title)")
+                            #if os(iOS)
+                            .sensoryFeedback(.success, trigger: quests.filter(\.isDone).count) { a, b in app.haptics && b > a }
+                            #endif
+                    }.padding(18).poster(q.color).shadow(color: .black.opacity(0.18), radius: 8, y: -3).questActions(q)
+                }
+            }.animation(still ? nil : .smooth(duration: 0.35), value: quests)
+        }
+    }
+    private func when(_ q: QuestItem, _ now: Date) -> String {
+        guard let m = q.minute else { return "Any time" }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now), n = c.hour! * 60 + c.minute!
+        if let d = q.duration, n >= m, n < m + d { return "Now until \(clock(m + d))" }; return clock(m)
+    }
+}
+
+struct RoutineTile: View {
+    let quest: QuestItem
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { app.toggle(quest) } label: {
+                ZStack { RoundedRectangle(cornerRadius: 15).fill(quest.isDone ? Palette.block(quest.color) : Palette.fill); if !quest.isDone { RoundedRectangle(cornerRadius: 15).strokeBorder(Palette.mark(quest.color), lineWidth: 2.5) }
+                    if quest.isDone { Image(systemName: "checkmark").font(.system(size: 19, weight: .heavy)).foregroundStyle(.white) } else if quest.status == .skipped { Image(systemName: "minus").font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.secondary) } }.frame(width: 46, height: 46)
+            }.buttonStyle(PressStyle()).accessibilityLabel(quest.status == .pending ? "Complete \(quest.title)" : "Undo \(quest.title)").accessibilityValue(quest.isDone ? "Done" : quest.status == .skipped ? "Skipped" : "To do").accessibilityIdentifier("check-\(quest.title)")
+            Button { app.selectedQuest = quest.id } label: { VStack(alignment: .leading, spacing: 1) { Text(quest.title).font(.subheadline.weight(.semibold)).strikethrough(quest.isDone).foregroundStyle(quest.status == .pending ? .primary : Palette.secondary).multilineTextAlignment(.leading); Text(quest.status == .skipped ? "Skipped" : quest.minute.map(clock) ?? "Any time").font(.footnote).foregroundStyle(Palette.secondary) }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain)
+        }.questActions(quest)
     }
 }
 
@@ -108,7 +176,7 @@ struct QuestDetail: View {
         if let q = try? store.item(id) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(q.title).font(.title2.bold())
+                    VStack(alignment: .leading, spacing: 18) { HStack { Text(q.category ?? q.difficulty.label); Spacer(); Text("\(q.xp) XP").font(.figure(.headline)) }.font(.subheadline.weight(.semibold)); Text(q.title).font(.system(.title2, weight: .heavy)).strikethrough(q.isDone) }.padding(18).frame(maxWidth: .infinity, alignment: .leading).poster(q.color, fade: .far)
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 10) {
                         row("When", [q.day.text(.dateTime.weekday(.wide).month().day()), q.minute.map(clock), q.duration.map { "\($0) min" }].compactMap(\.self).joined(separator: ", "))
                         if q.wasMoved { row("Moved", "From \(q.originalDay.short)") }

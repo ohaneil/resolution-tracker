@@ -5,6 +5,7 @@ Updated January 1, 2027. Version 0.1.0.
 ## Works
 
 - Onboarding, Today, Goals, milestones, quests with repeat rules, Calendar (Week and Day), Rank, Insights, Reflection, Settings
+- Poster design with artwork for each category, a history of each goal's number, and charts inside goals and on Rank
 - XP ledger with undo, daily bonus, rank-up screen, rank history
 - Reminders with quiet hours and rest days; permission is asked for only when one is turned on
 - Backup export, and import by combining or replacing
@@ -18,9 +19,9 @@ Updated January 1, 2027. Version 0.1.0.
 
 | Check | Where | Result |
 |---|---|---|
-| Logic, storage and backup tests (57) | Mac | Pass |
-| Web logic tests (13), and each app opening the other's backup | Mac | Pass |
-| Web app flows (25 checks, `web/test/browser.js`) | Desktop browser | Pass |
+| Logic, storage and backup tests (60) | Mac | Pass |
+| Web logic tests (15), and each app opening the other's backup | Mac | Pass |
+| Web app flows (27 checks, `web/test/browser.js`) | Desktop browser | Pass |
 | Web app by hand: Add to Home Screen, opening with the server off, updating, backing up to Files, opening and combining a backup | Simulated iPhone 17, iOS 27.3 | Worked |
 | Screen tests (8) | Simulated iPhone 17e, iOS 27.3 | Pass. The reminder test failed once in the full run because iOS remembered an earlier refusal; it was corrected and passed on its own rerun |
 | Main screens, adding a quest, exporting a backup | Mac app, by hand with sample data | Worked |

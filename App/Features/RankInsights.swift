@@ -6,22 +6,25 @@ import SwiftUI
 struct RankView: View {
     @Environment(ResolveStore.self) private var store
     @State private var showAll = false
-    @ScaledMetric(relativeTo: .footnote) private var tierWidth = 78.0
     var body: some View {
         let _ = store.revision
         let s = store.standing, lines = (try? store.recentLedger(limit: showAll ? nil : 6)) ?? [], history = ((try? store.rankHistory()) ?? [])
+        let weeks = (try? store.weeklyXP(8)) ?? [], past = weeks.dropLast().filter { $0 > 0 }, sources = (try? store.xpSources()) ?? [], ink = TierColor.of(s.rank.tier).ink
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack { VStack(alignment: .leading, spacing: 6) { Text(s.rank.name).font(.system(.largeTitle, weight: .bold)).scaleEffect(1.2, anchor: .leading).accessibilityAddTraits(.isHeader); Text("\(s.xp.formatted()) lifetime XP").foregroundStyle(Palette.secondary).accessibilityIdentifier("lifetime-xp") }; Spacer(); RankEmblem(rank: s.rank).frame(width: 132, height: 132) }
-                    ProgressLine(value: s.progress, color: Palette.rank, height: 8)
-                    HStack { Text(s.next == nil ? "Highest rank" : s.caption).fontWeight(.semibold); Spacer(); if let t = s.nextThreshold { Text(t.formatted()).foregroundStyle(Palette.secondary) } }.font(.subheadline).monospacedDigit()
+                VStack(spacing: 4) {
+                    RankEmblem(rank: s.rank).frame(width: 210, height: 210).shadow(color: .black.opacity(0.28), radius: 10, y: 10)
+                    Text(s.rank.name).font(.system(size: 52, weight: .heavy)).tracking(-2).accessibilityAddTraits(.isHeader)
+                    Text("\(s.xp.formatted()) lifetime XP").fontWeight(.semibold).accessibilityIdentifier("lifetime-xp")
+                }.foregroundStyle(ink).padding(.top, 16).padding(.bottom, 30).frame(maxWidth: .infinity).background { TierFacets(tier: s.rank.tier) }.clipShape(.rect(cornerRadius: 28))
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack { Text(s.next == nil ? "Highest rank" : s.caption).font(.title3.bold()); Spacer(); if let t = s.nextThreshold { Text(t.formatted()).foregroundStyle(Palette.secondary) } }.monospacedDigit()
+                    ProgressLine(value: s.progress, color: Palette.rank, height: 10); RankLadderStrip(index: s.rank.index); Text("Step \(s.rank.index + 1) of 22").font(.subheadline).foregroundStyle(Palette.secondary)
                 }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Tiers").font(.title3.bold())
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: tierWidth))], spacing: 16) { ForEach(Tier.allCases, id: \.self) { t in let here = t == s.rank.tier
-                        VStack(spacing: 4) { RankEmblem(rank: Rank(index: t.rawValue * 3)!).frame(width: 52, height: 52).accessibilityHidden(true); Text(t.name).fontWeight(here ? .bold : .regular); Text("\(store.ladder.tierStarts[t.rawValue].formatted()) XP").foregroundStyle(Palette.secondary) }.font(.footnote).accessibilityElement(children: .combine).accessibilityValue(here ? "Current tier" : "") } }
+                if s.rank.tier != .legend {
+                    ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(Tier.allCases.filter { $0.rawValue > s.rank.tier.rawValue }, id: \.self) { t in VStack(spacing: 3) { RankEmblem(rank: Rank(index: t.rawValue * 3)!).frame(width: 64, height: 64).accessibilityHidden(true); Text(t.name).fontWeight(.semibold); Text("\(store.ladder.tierStarts[t.rawValue].formatted()) XP").font(.footnote) }.padding(12).frame(minWidth: 108).background(TierColor.of(t).main.opacity(0.24), in: .rect(cornerRadius: 18)).accessibilityElement(children: .combine) } } }.scrollIndicators(.hidden)
                 }
+                ViewThatFits(in: .horizontal) { HStack(alignment: .top, spacing: 14) { pace(weeks, past).frame(minWidth: 330); origin(sources, s.xp).frame(minWidth: 330) }; VStack(spacing: 14) { pace(weeks, past); origin(sources, s.xp) } }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Recent XP").font(.title3.bold())
                     if lines.isEmpty { Text("Finish a quest and it will show up here with what it earned.").foregroundStyle(Palette.secondary) }
@@ -29,9 +32,29 @@ struct RankView: View {
                     if !lines.isEmpty { Button(showAll ? "Show less" : "Show all") { showAll.toggle() }.buttonStyle(.plain).underline().frame(minHeight: 44) }
                 }
                 if !history.isEmpty { VStack(alignment: .leading, spacing: 4) { Text("Rank history").font(.title3.bold()); ForEach(history) { h in HStack(spacing: 12) { RankEmblem(rank: h.rank).frame(width: 40, height: 40).accessibilityHidden(true); Text(h.rank.name).fontWeight(.semibold); if h.corrected { Text("Corrected after an undo").font(.footnote).foregroundStyle(Palette.secondary) }; Spacer(); Text(h.at, format: .dateTime.month().day()).foregroundStyle(Palette.secondary) }.frame(minHeight: 50).accessibilityElement(children: .combine) } } }
-            }.padding(20).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
+            }.padding(20).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)
         }.background(Palette.paper).navigationTitle("").toolbarTitleDisplayMode(.inline)
     }
+    @ViewBuilder private func pace(_ weeks: [Int], _ past: [Int]) -> some View {
+        if !past.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack { Text("XP each week").font(.title3.bold()); Spacer(); Text("\((past.reduce(0, +) / past.count).formatted()) on average").font(.subheadline).foregroundStyle(Palette.secondary) }
+                WeekBars(values: weeks, color: .primary, last: Palette.rank)
+                if let f = try? store.forecast() { Text("At your recent pace, \(f.tier.name) is about \(f.weeks) \(f.weeks == 1 ? "week" : "weeks") away.").font(.subheadline) }
+            }.panel()
+        }
+    }
+    @ViewBuilder private func origin(_ all: [XPSource], _ total: Int) -> some View {
+        if total > 0 {
+            let rows = all.count > 5 ? Array(all.prefix(4)) + [XPSource(name: "Everything else", color: "gray", xp: all.dropFirst(4).reduce(0) { $0 + $1.xp })] : all
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Where your XP came from").font(.title3.bold())
+                GeometryReader { g in HStack(spacing: 3) { ForEach(rows) { r in RoundedRectangle(cornerRadius: 4).fill(color(r.color)).frame(width: max(4, (g.size.width - CGFloat(rows.count - 1) * 3) * CGFloat(r.xp) / CGFloat(total))) } } }.frame(height: 18).accessibilityHidden(true)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 18)], alignment: .leading, spacing: 8) { ForEach(rows) { r in HStack(spacing: 8) { Circle().fill(color(r.color)).frame(width: 12, height: 12); Text(r.name).lineLimit(1); Spacer(minLength: 4); Text(Double(r.xp) / Double(total), format: .percent.precision(.fractionLength(0))).fontWeight(.semibold).monospacedDigit() }.font(.subheadline).accessibilityElement(children: .combine) } }
+            }.panel()
+        }
+    }
+    private func color(_ n: String) -> Color { n == "rank" ? Palette.rank : Palette.mark(n) }
 }
 extension AwardKind { var label: String { switch self { case .routine: "Routine"; case .standard: "Standard quest"; case .major: "Major quest"; case .dailyPriorities: "Daily bonus"; case .weeklyTarget: "Weekly target"; case .weeklyReflection: "Weekly reflection"; case .milestone: "Milestone"; case .goal: "Yearly goal" } } }
 
@@ -39,7 +62,7 @@ struct InsightsView: View {
     @Environment(AppModel.self) private var app
     @Environment(ResolveStore.self) private var store
     @State private var weeks = 8
-    private var heading: some View { Text("Insights").font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader) }
+    private var heading: some View { Text("Insights").font(.system(.largeTitle, weight: .heavy)).tracking(-1).lineLimit(1).accessibilityAddTraits(.isHeader) }
     private var period: some View { Picker("Period", selection: $weeks) { Text("4 weeks").tag(4); Text("8 weeks").tag(8); Text("6 months").tag(26) }.labelsHidden().fixedSize() }
     var body: some View {
         let _ = store.revision
@@ -63,6 +86,7 @@ struct InsightsView: View {
                     VStack(alignment: .leading, spacing: 12) { Text("By category").font(.title3.bold()); let top = cats.map(\.completed).max() ?? 1
                         ForEach(cats) { c in VStack(spacing: 5) { HStack { Text(c.name); Spacer(); Text("\(c.completed)").monospacedDigit().fontWeight(.semibold) }; ProgressLine(value: Double(c.completed) / Double(top), color: Palette.mark(c.color), height: 8) }.accessibilityElement(children: .combine) } }
                 }
+                RoutineGrid()
                 VStack(alignment: .leading, spacing: 6) { Text("Achieved so far").font(.title3.bold()); Text("\(goals.filter(\.isCompleted).count) goals and \(goals.flatMap(\.milestones).filter(\.isDone).count) milestones") }
             }.padding(20).frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
         }.background(Palette.paper).navigationTitle("").toolbarTitleDisplayMode(.inline)

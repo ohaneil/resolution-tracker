@@ -2,7 +2,7 @@ import ResolveData
 import ResolveDomain
 import SwiftUI
 
-// Black and white, with color kept for meaning: gold for rank progress, category colors in Calendar, red for now.
+// Posters: each part of life is a color with its own drawn artwork. Gold is rank progress, red is now.
 
 enum Palette {
     static let rank = adaptive(0xB98A1D, 0xDFB345)
@@ -49,6 +49,8 @@ struct ProgressLine: View {
 struct CheckButton: View {
     let quest: QuestItem
     var tint: Color = .primary
+    /// Set on a poster: white, with the check in the card's color.
+    var poster: String?
     @Environment(AppModel.self) private var app
     @Environment(ResolveStore.self) private var store
     var body: some View {
@@ -56,9 +58,9 @@ struct CheckButton: View {
         Button { app.toggle(quest) } label: {
             ZStack {
                 switch quest.status {
-                case .completed: Circle().fill(tint); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.paper)
-                case .skipped: Circle().strokeBorder(Palette.secondary, lineWidth: 2); Image(systemName: "minus").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.secondary)
-                case .pending: Circle().strokeBorder(tint == .primary ? Palette.secondary : tint, style: StrokeStyle(lineWidth: 2, dash: future ? [3, 3] : []))
+                case .completed: Circle().fill(poster == nil ? tint : .white); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(poster.map(Palette.block) ?? Palette.paper)
+                case .skipped: Circle().strokeBorder(poster == nil ? Palette.secondary : .white, lineWidth: 2); Image(systemName: "minus").font(.system(size: 13, weight: .bold)).foregroundStyle(poster == nil ? Palette.secondary : .white)
+                case .pending: Circle().strokeBorder(poster != nil ? .white : tint == .primary ? Palette.secondary : tint, style: StrokeStyle(lineWidth: poster == nil ? 2 : 3, dash: future ? [3, 3] : []))
                 }
             }
             .frame(width: 28, height: 28).frame(minWidth: 44, minHeight: 44).contentShape(.rect)

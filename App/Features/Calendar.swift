@@ -27,7 +27,7 @@ struct CalendarView: View {
     }
     private func move(_ n: Int) { day = (day ?? store.today).adding(days: mode == .week ? 7 * n : n) }
     private var picker: some View { Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(width: 140) }
-    private func title(_ d: Day) -> some View { Text(mode == .week ? d.weekTitle : d.weekdayName).font(mode == .week ? .title.bold() : .largeTitle.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
+    private func title(_ d: Day) -> some View { Text(mode == .week ? d.weekTitle : d.weekdayName).font(.system(.largeTitle, weight: .heavy)).tracking(-1).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
 }
 
 private struct WeekView: View {
@@ -89,11 +89,23 @@ private struct WeekView: View {
                 #endif
             }
                 .font(.subheadline.weight(.semibold)).padding(.horizontal, inset).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: height, alignment: height > 44 ? .topLeading : .leading)
-                .foregroundStyle(q.status == .pending ? .white : Palette.secondary).background(q.status == .pending ? Palette.block(q.color) : Palette.fill, in: .rect(cornerRadius: 10))
+                .modifier(Block(quest: q))
         }.buttonStyle(PressStyle()).questActions(q).draggable(q.id).accessibilityValue([q.detail, q.isDone ? "Done" : q.status == .skipped ? "Skipped" : "To do"].joined(separator: ", "))
     }
     private func quiet(_ q: QuestItem) -> some View {
         Button { app.selectedQuest = q.id } label: { Text(q.title).font(.callout).strikethrough(q.isDone).foregroundStyle(q.status == .pending ? .primary : Palette.secondary).padding(.horizontal, inset).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).questActions(q).draggable(q.id)
+    }
+}
+
+private struct Block: ViewModifier {
+    let quest: QuestItem
+    func body(content: Content) -> some View {
+        if quest.status == .pending { #if os(macOS)
+            content.poster(quest.color, radius: 14, art: CGSize(width: 190, height: 120), shift: CGSize(width: 48, height: 26))   // narrow columns: the drawing stays in the corner
+            #else
+            content.poster(quest.color, radius: 14, art: CGSize(width: 230, height: 110))
+            #endif
+        } else { content.foregroundStyle(Palette.secondary).background(Palette.fill, in: .rect(cornerRadius: 14)) }
     }
 }
 
@@ -134,18 +146,23 @@ private struct DayTimeline: View {
         ForEach(items) { q in let big = q.difficulty != .routine
             HStack(spacing: 4) {
                 Text(q.minute.map(clock) ?? "Any time").font(.footnote).monospacedDigit().foregroundStyle(Palette.secondary).frame(width: timeWidth, alignment: .leading)
-                Button { app.selectedQuest = q.id } label: {
-                    VStack(alignment: .leading, spacing: 2) { Text(q.title).font(big ? .title3.weight(.semibold) : .body).strikethrough(q.isDone).foregroundStyle(q.status == .pending ? .primary : Palette.secondary).multilineTextAlignment(.leading)
-                        if big { Text([q.category, "\(q.xp) XP"].compactMap(\.self).joined(separator: ", ")).font(.subheadline).foregroundStyle(Palette.secondary) } }
-                    .frame(maxWidth: .infinity, minHeight: big ? 64 : 44, alignment: .leading).contentShape(.rect)
-                }.buttonStyle(.plain)
-                CheckButton(quest: q, tint: Palette.mark(q.color)).padding(.trailing, -8)
+                HStack(spacing: 6) {
+                    Button { app.selectedQuest = q.id } label: {
+                        VStack(alignment: .leading, spacing: 2) { Text(q.title).font(big ? .headline.weight(.bold) : .body).strikethrough(q.isDone).foregroundStyle(big ? .white : q.status == .pending ? .primary : Palette.secondary).multilineTextAlignment(.leading)
+                            if big { Text([q.category, "\(q.xp) XP"].compactMap(\.self).joined(separator: ", ")).font(.subheadline) } }
+                        .frame(maxWidth: .infinity, minHeight: q.difficulty == .major ? 74 : big ? 50 : 40, alignment: .leading).contentShape(.rect)
+                    }.buttonStyle(.plain)
+                    CheckButton(quest: q, tint: Palette.mark(q.color), poster: big ? q.color : nil)
+                }.padding(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 8)).modifier(Slot(color: big ? q.color : nil))
             }.questActions(q)
-            #if os(macOS)
-            .padding(.horizontal, 12).background(app.selectedQuest == q.id ? Palette.fill : .clear, in: .rect(cornerRadius: 12)).padding(.horizontal, -12)
-            #endif
+            .padding(.bottom, 5)
         }
     }
+}
+
+private struct Slot: ViewModifier {
+    let color: String?
+    func body(content: Content) -> some View { if let color { content.poster(color, radius: 18, art: CGSize(width: 300, height: 130)) } else { content.background(Palette.fill, in: .rect(cornerRadius: 18)) } }
 }
 
 /// Goals across the year. Solid is progress; the red line is today.

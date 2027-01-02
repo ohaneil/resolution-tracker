@@ -23,6 +23,7 @@ public enum DemoData {
         }
         func line(_ s: String, _ k: AwardKind, _ t: String, _ d: Day, _ at: Date) -> LedgerLine { .init(subject: s, kind: k, cycle: 0, isReversal: false, delta: RewardTable.v1.xp(for: k), title: t, day: d, createdAt: at, rewardVersion: 1) }
         let gpa = goal("Raise GPA to 3.80", 0, 0, 95, (3.5, 3.62, 3.8)), bot = goal("District robotics event", 1, 3, 18, stones: [("Drivetrain runs", true), ("Intake finished", true), ("Robot passes inspection", false)])
+        b.metricPoints = [(9, 3.52), (17, 3.51), (26, 3.55), (34, 3.58), (43, 3.57), (52, 3.6), (60, 3.62)].map { let day = start.adding(days: $0.0); return .init(id: "\(gpa.uuidString)|\(day)", goalID: gpa, day: day, value: $0.1, updatedAt: t0) }
         let eagle = goal("Reach Eagle Scout", 2, 0, 250, (0, 14, 21), unit: "merit badges"); _ = goal("Launch a small app", 3, 20, 170, stones: [("Sketch the screens", true), ("First working build", false), ("Ten testers", false)]); _ = goal("Steadier sleep", 4, 0, nil)
         func quest(_ title: String, _ c: Int, _ d: Difficulty, _ day: Day, _ min: Int?, _ dur: Int? = nil, rec: Recurrence? = nil, pri: Bool = false, goal: UUID? = nil, done: (Day) -> Bool, notes: String = "") {
             let q = id(); b.quests.append(.init(id: q, goalID: goal, milestoneID: nil, categoryID: cats[c].id, title: title, notes: notes, difficulty: d, recurrence: rec?.code, start: day, end: nil, startMinute: min, durationMinutes: dur, isPriority: pri, archivedAt: nil, createdAt: t0, updatedAt: t0))

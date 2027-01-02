@@ -4,7 +4,7 @@ import SwiftData
 
 /// The export format. Documented in docs/BACKUP_FORMAT.md; change `currentVersion` whenever a field changes meaning.
 public struct Backup: Codable, Equatable, Sendable {
-    public static let formatName = "resolve-backup", currentVersion = 1
+    public static let formatName = "resolve-backup", currentVersion = 2
     public var format = Backup.formatName
     public var version = Backup.currentVersion
     public var exportedAt: Date
@@ -12,6 +12,8 @@ public struct Backup: Codable, Equatable, Sendable {
     public var categories: [CategoryR] = [], goals: [GoalR] = [], milestones: [MilestoneR] = [], quests: [QuestR] = [], occurrences: [OccurrenceR] = []
     public var ledger: [LedgerLine] = [], ranks: [RankR] = [], restDays: [RestR] = [], targets: [TargetR] = []
     public var reflections: [ReflectionR] = [], reminders: [ReminderR] = [], tombstones: [TombR] = []
+    /// Added in version 2. Missing from older files.
+    public var metricPoints: [PointR]? = []
 
     public struct ProfileR: Codable, Equatable, Sendable { var ownerID: UUID, restWeekdays: [Int], quietStart, quietEnd: Int, onboarded: Bool, createdAt, updatedAt: Date }
     public struct CategoryR: Codable, Equatable, Sendable { var id: UUID, name, color: String, order: Int, archivedAt: Date?, updatedAt: Date }
@@ -31,6 +33,7 @@ public struct Backup: Codable, Equatable, Sendable {
     public struct ReflectionR: Codable, Equatable, Sendable { var id: String, isWeekly: Bool, day: Day, wentWell, obstacles, next: String, updatedAt: Date }
     public struct ReminderR: Codable, Equatable, Sendable { var id: UUID, title, body: String, minute: Int, weekdays: [Int], monthDay: Int?, enabled: Bool, updatedAt: Date }
     public struct TombR: Codable, Equatable, Sendable { var id: String, deletedAt: Date }
+    public struct PointR: Codable, Equatable, Sendable { var id: String, goalID: UUID, day: Day, value: Double, updatedAt: Date }
 }
 
 public enum BackupError: LocalizedError, Equatable {
@@ -58,7 +61,7 @@ extension Backup {
         guard let h = try? d.decode(Header.self, from: data), h.format == formatName else { throw BackupError.notABackup }
         guard h.version <= currentVersion else { throw BackupError.newerVersion(h.version) }
         let b: Backup
-        do { b = try d.decode(Backup.self, from: data) } catch { throw BackupError.damaged("some entries can't be read") }
+        do { var x = try d.decode(Backup.self, from: data); x.metricPoints = x.metricPoints ?? []; x.version = currentVersion; b = x } catch { throw BackupError.damaged("some entries can't be read") }
         try b.validate(); return b
     }
     func validate() throws {
@@ -66,6 +69,7 @@ extension Backup {
         try unique(categories.map(\.id), "categories"); try unique(goals.map(\.id), "goals"); try unique(milestones.map(\.id), "milestones"); try unique(quests.map(\.id), "quests")
         try unique(occurrences.map(\.id), "quest dates"); try unique(ledger.map(\.key), "XP entries"); try unique(ranks.map(\.index), "ranks"); try unique(restDays.map(\.day), "rest days")
         try unique(targets.map(\.week), "weekly targets"); try unique(reflections.map(\.id), "reflections"); try unique(reminders.map(\.id), "reminders"); try unique(tombstones.map(\.id), "deletions")
+        try unique((metricPoints ?? []).map(\.id), "goal history")
         let questIDs = Set(quests.map(\.id))
         for o in occurrences where !questIDs.contains(o.questID) || o.id != OccurrenceID.make(template: o.questID, originalDay: o.original) { throw BackupError.damaged("a quest date has no quest") }
         for q in quests where q.recurrence.map({ Recurrence(code: $0) == nil }) ?? false { throw BackupError.damaged("a repeat rule can't be read") }
@@ -99,6 +103,7 @@ extension Backup {
         m.targets = newest(a.targets, b.targets, \.week, \.updatedAt).sorted { $0.week < $1.week }
         m.reflections = newest(a.reflections, b.reflections, \.id, \.updatedAt).sorted { $0.id < $1.id }
         m.reminders = newest(a.reminders, b.reminders, \.id, \.updatedAt).filter { alive($0.id.uuidString, $0.updatedAt) }.sorted { $0.id.uuidString < $1.id.uuidString }
+        m.metricPoints = newest(a.metricPoints ?? [], b.metricPoints ?? [], \.id, \.updatedAt).sorted { $0.id < $1.id }
         m.ledger = Ledger.merge(a.ledger, b.ledger)
         // The ledger decides what counts as done, so XP and check marks can never disagree.
         let chains = Dictionary(grouping: m.ledger, by: \.subject), archived = Set(m.quests.filter { $0.archivedAt != nil }.map(\.id))
@@ -133,6 +138,7 @@ extension ResolveStore {
         b.reflections = try all(Reflection.self).map { .init(id: $0.id, isWeekly: $0.isWeekly, day: d($0.dayValue), wentWell: $0.wentWell, obstacles: $0.obstacles, next: $0.next, updatedAt: $0.updatedAt) }
         b.reminders = try all(Reminder.self).map { .init(id: $0.id, title: $0.title, body: $0.body, minute: $0.minute, weekdays: $0.weekdays, monthDay: $0.monthDay, enabled: $0.enabled, updatedAt: $0.updatedAt) }
         b.tombstones = try all(Tombstone.self).map { .init(id: $0.id, deletedAt: $0.deletedAt) }
+        b.metricPoints = try all(MetricPoint.self).map { .init(id: $0.id, goalID: $0.goalID, day: d($0.dayValue), value: $0.value, updatedAt: $0.updatedAt) }
         return b
     }
 
@@ -151,7 +157,7 @@ extension ResolveStore {
         try write {
             @MainActor func wipe<T: PersistentModel>(_: T.Type) throws { for x in try all(T.self) { context.delete(x) } }
             try wipe(Profile.self); try wipe(GoalCategory.self); try wipe(Goal.self); try wipe(Milestone.self); try wipe(Quest.self); try wipe(Occurrence.self); try wipe(LedgerRow.self)
-            try wipe(RankRecord.self); try wipe(RestDay.self); try wipe(WeeklyTarget.self); try wipe(Reflection.self); try wipe(Reminder.self); try wipe(Tombstone.self)
+            try wipe(RankRecord.self); try wipe(RestDay.self); try wipe(WeeklyTarget.self); try wipe(Reflection.self); try wipe(Reminder.self); try wipe(Tombstone.self); try wipe(MetricPoint.self)
             let p = Profile(now: now())
             if let r = b.profile { p.ownerID = r.ownerID; p.restWeekdays = r.restWeekdays; p.quietStart = r.quietStart; p.quietEnd = r.quietEnd; p.onboarded = r.onboarded; p.createdAt = r.createdAt; p.updatedAt = r.updatedAt }
             context.insert(p)
@@ -173,6 +179,7 @@ extension ResolveStore {
             for r in b.reflections { let m = Reflection(day: r.day, isWeekly: r.isWeekly, now: r.updatedAt); m.wentWell = r.wentWell; m.obstacles = r.obstacles; m.next = r.next; context.insert(m) }
             for r in b.reminders { let m = Reminder(id: r.id, title: r.title, body: r.body, minute: r.minute, weekdays: r.weekdays, monthDay: r.monthDay, now: r.updatedAt); m.enabled = r.enabled; context.insert(m) }
             for r in b.tombstones { context.insert(Tombstone(id: r.id, deletedAt: r.deletedAt)) }
+            for r in b.metricPoints ?? [] { context.insert(MetricPoint(goalID: r.goalID, day: r.day, value: r.value, now: r.updatedAt)) }
             if let last = b.ledger.last { try recordRanks(trigger: last.key); rankUp = nil }
         }
     }

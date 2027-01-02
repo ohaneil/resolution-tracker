@@ -71,7 +71,7 @@ public struct GoalDraft: Equatable, Sendable {
     }
 
     public static func container(url: URL?) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV1.self)
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let config = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) } ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, migrationPlan: ResolveMigrationPlan.self, configurations: config)
     }
@@ -299,10 +299,16 @@ public struct GoalDraft: Equatable, Sendable {
             g.metricTarget = d.metricTarget; g.metricStart = d.metricTarget == nil ? nil : d.metricStart ?? 0
             g.metricCurrent = d.metricTarget == nil ? nil : d.metricCurrent ?? d.metricStart ?? 0
             g.startDay = d.start.value; g.targetDay = d.target?.value; g.isMajor = d.isMajor; g.updatedAt = now()
-            return g.id
+            try logMetric(g); return g.id
         }
     }
-    public func setMetric(_ id: UUID, _ value: Double) throws { try write { let g = try goal(id); guard g.metricTarget != nil else { return }; g.metricCurrent = value; g.updatedAt = now() } }
+    public func setMetric(_ id: UUID, _ value: Double) throws { try write { let g = try goal(id); guard g.metricTarget != nil else { return }; g.metricCurrent = value; g.updatedAt = now(); try logMetric(g) } }
+    /// Keeps one value a day, so a goal can show how its number has moved.
+    private func logMetric(_ g: Goal) throws {
+        guard g.metricTarget != nil, let v = g.metricCurrent else { return }
+        let p = MetricPoint(goalID: g.id, day: today, value: v, now: now()), id = p.id
+        if let old = try context.fetch(FetchDescriptor<MetricPoint>(predicate: #Predicate { $0.id == id })).first { old.value = v; old.updatedAt = now() } else { context.insert(p) }
+    }
     /// You confirm a goal yourself. Reaching the number offers it, and never awards it a second time.
     public func setGoalCompleted(_ id: UUID, _ on: Bool) throws {
         try write {

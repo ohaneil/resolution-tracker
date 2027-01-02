@@ -13,9 +13,25 @@ public enum SchemaV1: VersionedSchema {
     }
 }
 
+/// Adds the history of each goal's number. Every table from version 1 is unchanged.
+public enum SchemaV2: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(2, 0, 0)
+    public static var models: [any PersistentModel.Type] { SchemaV1.models + [MetricPoint.self] }
+}
+
 public enum ResolveMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    public static var stages: [MigrationStage] { [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)] }
+}
+
+/// A goal's number on one day.
+@Model public final class MetricPoint {
+    @Attribute(.unique) public var id: String
+    public var goalID: UUID
+    public var dayValue: Int
+    public var value: Double
+    public var updatedAt: Date
+    public init(goalID: UUID, day: Day, value: Double, now: Date) { id = "\(goalID.uuidString)|\(day)"; self.goalID = goalID; dayValue = day.value; self.value = value; updatedAt = now }
 }
 
 public enum ItemStatus: String, Codable, Sendable, CaseIterable { case active, completed, archived }
