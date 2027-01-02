@@ -1,4 +1,4 @@
-<p align="center"><img src="web/icon-192.png" width="96" alt="Resolve icon: a gold crest"></p>
+<p align="center"><img src="App/Assets.xcassets/AppIcon.appiconset/mac-256.png" width="112" alt="Resolve icon: a gold crest"></p>
 <h1 align="center">Resolve</h1>
 <p align="center">A private goal tracker for iPhone and Mac. Plan small quests, finish them, and climb from Bronze to Legend.<br>No account, no ads, no tracking. Days off never cost you anything.</p>
 <p align="center"><a href="https://ohaneil.github.io/resolution-tracker/"><strong>Try it in your browser</strong></a> &nbsp;·&nbsp; <a href="https://github.com/ohaneil/resolution-tracker/releases/latest"><strong>Download for Mac</strong></a></p>
