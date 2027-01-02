@@ -44,12 +44,22 @@ test('a day created later on one device never overrides an edit from the other',
   const a = make(), id = await q(a, { recurrence: 'daily' }), b = make(); await b.restore(a.backup(), 'replace'); await a.generate('2027-03-10', '2027-03-10'); await a.reschedule(occ(id, '2027-03-10'), '2027-03-12');
   const later = C.moment('2027-03-20'); b.now = () => later; await b.generate('2027-03-10', '2027-03-10'); await b.restore(a.backup(), 'merge'); eq(b.item(occ(id, '2027-03-10')).day, '2027-03-12');
 });
+test('goal history keeps one value a day, travels in backups, and older files still open', async () => {
+  const s = make(), g = await s.saveGoal({ title: 'N', start: '2027-03-01', metricStart: 0, metricCurrent: 2, metricTarget: 10 }); await s.setMetric(g, 3); await s.setMetric(g, 4); s.day = '2027-03-12'; await s.setMetric(g, 6); s.day = '2027-03-15';
+  const want = [['2027-03-01', 0], ['2027-03-09', 4], ['2027-03-12', 6], ['2027-03-15', 6]], rows = x => x.metricHistory(x.s.goals[0]).map(p => [p.day, p.value]); assert.deepEqual(rows(s), want);
+  const b = make('2027-03-15'); await b.restore(s.backup(), 'merge'); assert.deepEqual(rows(b), want); const old = JSON.parse(s.backup()); old.version = 1; delete old.metricPoints; await b.restore(JSON.stringify(old), 'replace'); assert.deepEqual(rows(b), [['2027-03-01', 0], ['2027-03-15', 6]]);
+});
+test('chart numbers add up', async () => {
+  const s = new C.Store(C.demo('2027-01-01'), { now: () => C.moment('2027-01-01', 900), today: () => '2027-01-01' }), xp = s.standing.xp;
+  eq(s.xpSources().reduce((a, x) => a + x.xp, 0), xp); eq(s.weeklyXP(40).reduce((a, x) => a + x, 0), xp); eq(s.goalWork(s.s.goals[1].id, 10).reduce((a, x) => a + x, 0), s.between('2026-01-01', '2027-01-01').filter(q => q.done && q.goal === s.s.goals[1].title).length);
+  const f = s.forecast(); eq(f.tier, 3); assert(f.weeks > 1 && f.weeks < 12); eq(s.routineWeek().rows.length, 5); eq(make().forecast(), null);
+});
 test('a newly set up device keeps the settings from the other', async () => {
   const a = make(), b = make('2027-04-01'); await a.updateProfile({ restWeekdays: [1, 7] }); await b.finishOnboarding(); await b.restore(a.backup(), 'merge'); assert.deepEqual(b.s.profile.restWeekdays, [1, 7]); eq(b.s.profile.onboarded, true);
 });
 test('bad files are refused and change nothing', async () => {
   const s = make(); await q(s); const good = JSON.parse(s.backup()), was = s.backup(); const n = s.s;
-  for (const f of ['', '[]', '{"a":1}', JSON.stringify({ ...good, version: 2 }), JSON.stringify({ ...good, goals: undefined }), JSON.stringify({ ...good, quests: [] }), JSON.stringify({ ...good, quests: [...good.quests, ...good.quests] }), JSON.stringify({ ...good, quests: [{ ...good.quests[0], startMinute: 9999 }] })]) assert.throws(() => s.restore(f, 'replace'), /Nothing was changed/);
+  for (const f of ['', '[]', '{"a":1}', JSON.stringify({ ...good, version: 3 }), JSON.stringify({ ...good, goals: undefined }), JSON.stringify({ ...good, quests: [] }), JSON.stringify({ ...good, quests: [...good.quests, ...good.quests] }), JSON.stringify({ ...good, quests: [{ ...good.quests[0], startMinute: 9999 }] })]) assert.throws(() => s.restore(f, 'replace'), /Nothing was changed/);
   eq(s.s, n); assert(was);
 });
 const mac = process.env.MAC_BACKUP;

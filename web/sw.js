@@ -1,7 +1,7 @@
 // Keeps a complete copy of the app on the device so it opens with no connection.
 // VERSION is stamped by stamp.mjs from the files' contents. Never edit it by hand.
-const VERSION = '52a6ee7b3a';
-const FILES = ['./', 'style.css', 'app.js', 'core.js', 'crest.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const VERSION = '55bf3a327a';
+const FILES = ['./', 'style.css', 'app.js', 'core.js', 'crest.js', 'art.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const CACHE = `resolve-${VERSION}`;
 
 // All files are fetched together, so an update can never mix old and new ones.
